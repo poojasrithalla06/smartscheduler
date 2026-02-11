@@ -1,0 +1,211 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Dashboard - Smart Scheduler{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="dashboard-header">
+        <div>
+            <h2>My Dashboard</h2>
+            <p style="color: var(--text-muted);">Here's an overview of your schedule.</p>
+        </div>
+        <div style="display: flex; gap: 1rem;">
+            <a href="{% url 'calendar' %}" class="btn" style="width: auto; background: var(--secondary-color);">📅
+                Calendar</a>
+            <button id="settingsBtn" class="btn" style="width: auto; background: var(--secondary-color);">🔔
+                Settings</button>
+            <a href="{% url 'create_task' %}" class="btn" style="width: auto;">+ New Task</a>
+        </div>
+    </div>
+
+    <!-- Notification Settings Modal (Hidden by default) -->
+    <div id="settingsModal"
+        style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: center;">
+        <div class="card" style="width: 300px; padding: 2rem;">
+            <h3>Alarm Settings</h3>
+            <div class="form-group">
+                <label>Alarm Sound:</label>
+                <select id="alarmSound" class="form-control" style="width: 100%; padding: 0.5rem;">
+                    <option value="beep">Simple Beep</option>
+                    <option value="chime">Soft Chime</option>
+                    <option value="digital">Digital Clock</option>
+                    <option value="siren">Warning Siren</option>
+                    <option value="classic">Classic Alarm</option>
+                    <option value="bell">Church Bell</option>
+                    <option value="warning">Nuclear Warning</option>
+                    <option value="nature">Nature Birds</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <button type="button" id="testSoundBtn" class="btn"
+                    style="background: var(--text-muted); margin-bottom: 0.5rem;">▶ Test Sound</button>
+                <button type="button" id="enableNotifBtn" class="btn" style="background: var(--accent-color);">Enable
+                    Notifications</button>
+            </div>
+            <button type="button" id="closeSettingsBtn" class="btn"
+                style="background: var(--secondary-color); margin-top: 1rem;">Close</button>
+        </div>
+    </div>
+
+    <!-- Progress Bar -->
+    <div class="card" style="padding: 1.5rem; margin-bottom: 2rem;">
+        <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+            <span style="font-weight: 600; color: var(--text-muted);">Overall Progress</span>
+            <span style="font-weight: 700; color: var(--primary-color);">{{ progress }}%</span>
+        </div>
+        <div style="background-color: #e2e8f0; border-radius: 1rem; height: 12px; width: 100%; overflow: hidden;">
+            <div
+                style="background: linear-gradient(to right, var(--primary-color), var(--success-color)); height: 100%; width: {{ progress }}%; border-radius: 1rem; transition: width 1s ease-in-out;">
+            </div>
+        </div>
+    </div>
+
+    <!-- Focus Mode (Next Due Task) -->
+    {% if next_due_task %}
+    <div class="card"
+        style="display: flex; flex-direction: column; align-items: center; text-align: center; border: 2px solid var(--accent-color); background: #fffbeb;">
+        <h3 style="color: var(--accent-color); margin-bottom: 0.5rem;">🔥 Focus Mode</h3>
+        <p style="color: var(--text-muted); margin-bottom: 1.5rem;">Next task due: <strong>{{ next_due_task.title
+                }}</strong></p>
+
+        <div class="circular-timer" id="focusTimer" data-due-date="{{ next_due_task.due_date|date:'c' }}">
+            <svg viewBox="0 0 160 160">
+                <circle class="bg-circle" cx="80" cy="80" r="70"></circle>
+                <circle class="progress-circle" cx="80" cy="80" r="70"></circle>
+            </svg>
+            <div class="timer-text" id="focusTimerText">00:00:00</div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Stats Row -->
+    <div
+        style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
+        <div class="card"
+            style="padding: 1.5rem; margin: 0; box-shadow: var(--shadow-sm); border-left: 4px solid var(--primary-color);">
+            <h3 style="margin: 0; font-size: 1rem; color: var(--text-muted);">Pending Tasks</h3>
+            <p style="font-size: 2rem; font-weight: 700; margin: 0.5rem 0 0 0;">{{ pending_count }}</p>
+        </div>
+        <div class="card"
+            style="padding: 1.5rem; margin: 0; box-shadow: var(--shadow-sm); border-left: 4px solid var(--success-color);">
+            <h3 style="margin: 0; font-size: 1rem; color: var(--text-muted);">Completed</h3>
+            <p style="font-size: 2rem; font-weight: 700; margin: 0.5rem 0 0 0;">{{ completed_count }}</p>
+        </div>
+        <div class="card"
+            style="padding: 1.5rem; margin: 0; box-shadow: var(--shadow-sm); border-left: 4px solid var(--accent-color);">
+            <h3 style="margin: 0; font-size: 1rem; color: var(--text-muted);">High Priority</h3>
+            <p style="font-size: 2rem; font-weight: 700; margin: 0.5rem 0 0 0;">{{ high_priority_count }}</p>
+        </div>
+    </div>
+
+    <!-- Search & Filters -->
+    <div class="card" style="padding: 1.5rem; margin-bottom: 3rem;">
+        <form method="GET" style="display: flex; gap: 1rem; flex-wrap: wrap; align-items: flex-end;">
+            <div style="flex: 2; min-width: 250px;">
+                <label style="font-weight: 600; font-size: 0.85rem; color: var(--text-muted);">Search</label>
+                <input type="text" name="q" value="{{ search_query|default:'' }}" placeholder="Search tasks..."
+                    style="padding: 0.6rem; border-radius: 0.5rem; border: 1px solid var(--border-color); width: 100%;">
+            </div>
+            <div style="flex: 1; min-width: 120px;">
+                <label style="font-weight: 600; font-size: 0.85rem; color: var(--text-muted);">Priority</label>
+                <select name="priority"
+                    style="padding: 0.6rem; border-radius: 0.5rem; border: 1px solid var(--border-color); width: 100%;">
+                    <option value="">All</option>
+                    <option value="high" {% if priority_high %}selected{% endif %}>High</option>
+                    <option value="medium" {% if priority_medium %}selected{% endif %}>Medium</option>
+                    <option value="low" {% if priority_low %}selected{% endif %}>Low</option>
+                </select>
+            </div>
+            <div style="flex: 1; min-width: 120px;">
+                <label style="font-weight: 600; font-size: 0.85rem; color: var(--text-muted);">Status</label>
+                <select name="status"
+                    style="padding: 0.6rem; border-radius: 0.5rem; border: 1px solid var(--border-color); width: 100%;">
+                    <option value="">All</option>
+                    <option value="pending" {% if status_pending %}selected{% endif %}>Pending</option>
+                    <option value="completed" {% if status_completed %}selected{% endif %}>Completed</option>
+                </select>
+            </div>
+            <div style="flex: 1; min-width: 120px;">
+                <label style="font-weight: 600; font-size: 0.85rem; color: var(--text-muted);">Sort</label>
+                <select name="sort"
+                    style="padding: 0.6rem; border-radius: 0.5rem; border: 1px solid var(--border-color); width: 100%;">
+                    <option value="due_date" {% if sort_due_date %}selected{% endif %}>Due Date</option>
+                    <option value="-due_date" {% if sort_due_date_desc %}selected{% endif %}>Due Date (Desc)</option>
+                    <option value="priority" {% if sort_priority %}selected{% endif %}>Priority</option>
+                </select>
+            </div>
+            <button type="submit" class="btn" style="width: auto; padding: 0.6rem 1.5rem;">Filter</button>
+            <a href="{% url 'dashboard' %}" class="btn"
+                style="width: auto; padding: 0.6rem 1.5rem; background: var(--secondary-color);">Reset</a>
+        </form>
+    </div>
+
+    {% if tasks %}
+    <div style="display: grid; gap: 1rem;">
+        {% for task in tasks %}
+        <div class="card task-card" data-due-date="{{ task.due_date|date:'c' }}"
+            style="margin: 0; padding: 1.5rem; display: flex; justify-content: space-between; align-items: center; max-width: 100%;">
+            <div style="flex: 1;">
+                <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 0.5rem;">
+                    <a href="{% url 'toggle_task' task.id %}" style="text-decoration: none; color: inherit;">
+                        {% if task.completed %}
+                        <div
+                            style="width: 24px; height: 24px; border-radius: 50%; background: var(--success-color); display: flex; align-items: center; justify-content: center; color: white;">
+                            ✓</div>
+                        {% else %}
+                        <div
+                            style="width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--text-muted);">
+                        </div>
+                        {% endif %}
+                    </a>
+                    <h3
+                        style="margin: 0; font-size: 1.25rem; {% if task.completed %}text-decoration: line-through; color: var(--text-muted);{% endif %}">
+                        {{ task.title }}</h3>
+                    <span
+                        style="font-size: 0.75rem; padding: 0.25rem 0.5rem; border-radius: 1rem; background: {% if task.priority == 'high' %}#fee2e2; color: #b91c1c;{% elif task.priority == 'medium' %}#fef3c7; color: #b45309;{% else %}#d1fae5; color: #047857;{% endif %}">
+                        {{ task.get_priority_display }}
+                    </span>
+                    {% if not task.completed and task.due_date %}
+                    <span class="countdown-timer"
+                        style="font-size: 0.8rem; color: var(--accent-color); font-weight: 600; background: #fff7ed; padding: 0.2rem 0.5rem; border-radius: 4px;">Loading...</span>
+                    {% endif %}
+                </div>
+                {% if task.description %}
+                <p style="color: var(--text-muted); margin: 0 0 0.5rem 3rem;">{{ task.description|truncatewords:20 }}
+                </p>
+                {% endif %}
+                {% if task.due_date %}
+                <p style="color: var(--text-muted); font-size: 0.875rem; margin: 0 0 0 3rem;">Due: {{
+                    task.due_date|date:"M d, Y H:i" }}</p>
+                {% endif %}
+            </div>
+            <div style="display: flex; gap: 0.5rem;">
+                <a href="{% url 'update_task' task.id %}" class="btn"
+                    style="padding: 0.5rem 1rem; width: auto; font-size: 0.875rem; background: var(--secondary-color);">Edit</a>
+                <a href="{% url 'delete_task' task.id %}" class="btn"
+                    style="padding: 0.5rem 1rem; width: auto; font-size: 0.875rem; background: var(--danger);">Delete</a>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <!-- Empty State -->
+    <div class="dashboard-empty">
+        <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+            style="color: var(--text-muted); margin-bottom: 1rem;">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+            <line x1="16" y1="2" x2="16" y2="6"></line>
+            <line x1="8" y1="2" x2="8" y2="6"></line>
+            <line x1="3" y1="10" x2="21" y2="10"></line>
+        </svg>
+        <h3>No tasks yet</h3>
+        <p>Get started by adding your first task to the schedule.</p>
+        <a href="{% url 'create_task' %}" class="btn"
+            style="width: auto; margin-top: 1rem; display: inline-block;">Create Task</a>
+    </div>
+    {% endif %}
+</div>
+<script src="{% static 'js/reminders.js' %}"></script>
+{% endblock %}

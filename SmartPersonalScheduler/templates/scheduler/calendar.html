@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+
+{% block title %}Calendar - Smart Scheduler{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="dashboard-header">
+        <div>
+            <h2>Calendar</h2>
+            <p style="color: var(--text-muted);">View your schedule by month.</p>
+        </div>
+        <a href="{% url 'dashboard' %}" class="btn" style="width: auto; background: var(--secondary-color);">Back to
+            Dashboard</a>
+    </div>
+
+    <div class="card" style="max-width: 800px; margin: 0 auto;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+            <a href="?year={{ prev_year }}&month={{ prev_month }}" class="btn"
+                style="width: auto; background: var(--secondary-color);">&larr; Prev</a>
+            <h3 style="margin: 0; font-size: 1.5rem;">{{ month_name }} {{ year }}</h3>
+            <a href="?year={{ next_year }}&month={{ next_month }}" class="btn"
+                style="width: auto; background: var(--secondary-color);">Next &rarr;</a>
+        </div>
+
+        <table style="width: 100%; border-collapse: collapse; text-align: center;">
+            <thead>
+                <tr>
+                    <th style="padding: 1rem; border-bottom: 1px solid var(--border-color);">Mon</th>
+                    <th style="padding: 1rem; border-bottom: 1px solid var(--border-color);">Tue</th>
+                    <th style="padding: 1rem; border-bottom: 1px solid var(--border-color);">Wed</th>
+                    <th style="padding: 1rem; border-bottom: 1px solid var(--border-color);">Thu</th>
+                    <th style="padding: 1rem; border-bottom: 1px solid var(--border-color);">Fri</th>
+                    <th style="padding: 1rem; border-bottom: 1px solid var(--border-color);">Sat</th>
+                    <th style="padding: 1rem; border-bottom: 1px solid var(--border-color);">Sun</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for week in calendar %}
+                <tr>
+                    {% for day in week %}
+                    <td style="padding: 1.5rem 0; border-bottom: 1px solid var(--border-color);">
+                        {% if day != 0 %}
+                        <div style="
+                                display: inline-block; 
+                                width: 32px; 
+                                height: 32px; 
+                                line-height: 32px; 
+                                border-radius: 50%; 
+                                {% if day in days_with_tasks %}
+                                    background-color: var(--primary-color);
+                                    color: white;
+                                    font-weight: bold;
+                                    box-shadow: 0 2px 4px rgba(37, 99, 235, 0.4);
+                                {% else %}
+                                    color: var(--text-main);
+                                {% endif %}
+                            ">
+                            {{ day }}
+                        </div>
+                        {% endif %}
+                    </td>
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <div
+            style="margin-top: 2rem; display: flex; align-items: center; gap: 0.5rem; color: var(--text-muted); font-size: 0.9rem;">
+            <div style="width: 12px; height: 12px; background-color: var(--primary-color); border-radius: 50%;"></div>
+            <span>Indicates days with scheduled tasks</span>
+        </div>
+    </div>
+</div>
+{% endblock %}
